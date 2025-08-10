@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
@@ -8,6 +7,8 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Eye, EyeOff } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
+import { useToast } from '@/hooks/use-toast';
+import api from '@/services/api';
 
 const Login = () => {
   const [email, setEmail] = useState('');
@@ -15,23 +16,110 @@ const Login = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const navigate = useNavigate();
+  const { toast } = useToast();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    
+    // Basic validation
+    if (!email || !password) {
+      toast({
+        title: "Validation Error",
+        description: "Please fill in all fields",
+        variant: "destructive",
+      });
+      return;
+    }
+
     setIsLoading(true);
     
-    // Simulate auth API call
-    setTimeout(() => {
-      // Redirect based on role (hardcoded for demo)
-      if (email.includes('admin')) {
-        navigate('/admin/dashboard');
-      } else if (email.includes('mentor')) {
-        navigate('/mentor/dashboard');
-      } else {
-        navigate('/mentee/dashboard');
+    try {
+      const response = await api.post('/auth/login', {
+        email,
+        password
+      });
+
+      // Validate response structure
+      if (!response.data?.token || !response.data?.user?.id || !response.data?.user?.role) {
+        throw new Error("Invalid server response format");
       }
+
+      // Store authentication data
+      localStorage.setItem('token', response.data.token);
+      localStorage.setItem('user', JSON.stringify({
+        userId: response.data.user.id,  // Explicit userId
+        id: response.data.user.id,      // For compatibility
+        email: response.data.user.email,
+        full_name: response.data.user.full_name,
+        role: response.data.user.role,
+        status: response.data.user.status
+      }));
+
+      // Show success message
+      toast({
+        title: "Login Successful",
+        description: `Welcome back, ${response.data.user.full_name || 'User'}!`,
+      });
+
+      // Redirect based on role
+      // Redirect based on status and role
+const { role, status } = response.data.user;
+
+if (status === 'pending') {
+  // Redirect to onboarding if the account is pending
+  navigate(`/onboarding/${role}`);
+} else if (status === 'active') {
+  // Redirect to dashboard based on role
+  switch (role) {
+    case 'admin':
+      navigate('/admin/dashboard');
+      break;
+    case 'mentor':
+      navigate('/mentor/dashboard');
+      break;
+    case 'mentee':
+      navigate('/mentee/dashboard');
+      break;
+    default:
+      navigate('/');
+  }
+} else {
+  // Catch any unexpected status
+  toast({
+    title: "Account Status Unknown",
+    description: `Your account has an unrecognized status: ${status}`,
+    variant: "destructive"
+  });
+}
+
+
+    } catch (error: any) {
+      console.error('Login error:', error);
+      
+      let errorMessage = "Login failed. Please try again.";
+      if (error.response) {
+        // Handle HTTP errors
+        if (error.response.status === 401) {
+          errorMessage = "Invalid email or password";
+        } else if (error.response.data?.message) {
+          errorMessage = error.response.data.message;
+        }
+      } else if (error.message) {
+        errorMessage = error.message;
+      }
+
+      toast({
+        title: "Login Failed",
+        description: errorMessage,
+        variant: "destructive",
+      });
+
+      // Clear storage if auth failed
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+    } finally {
       setIsLoading(false);
-    }, 1000);
+    }
   };
 
   return (
@@ -57,6 +145,7 @@ const Login = () => {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     required
+                    disabled={isLoading}
                   />
                 </div>
                 <div className="space-y-2">
@@ -74,11 +163,13 @@ const Login = () => {
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       required
+                      disabled={isLoading}
                     />
                     <button 
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
                       className="absolute right-3 top-1/2 transform -translate-y-1/2"
+                      disabled={isLoading}
                     >
                       {showPassword ? 
                         <EyeOff className="h-4 w-4 text-muted-foreground" /> : 
@@ -88,7 +179,15 @@ const Login = () => {
                   </div>
                 </div>
                 <Button type="submit" className="w-full" disabled={isLoading}>
-                  {isLoading ? "Signing in..." : "Sign In"}
+                  {isLoading ? (
+                    <>
+                      <svg className="animate-spin -ml-1 mr-2 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                      </svg>
+                      Signing in...
+                    </>
+                  ) : "Sign In"}
                 </Button>
               </form>
               

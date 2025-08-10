@@ -1,19 +1,32 @@
-
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
-import { onboardingSchema, type OnboardingFormValues } from '@/components/onboarding/types';
-import OnboardingProgress from '@/components/onboarding/OnboardingProgress';
-import BasicInfoForm from '@/components/onboarding/BasicInfoForm';
-import ExpertiseForm from '@/components/onboarding/ExpertiseForm';
-import AvailabilityForm from '@/components/onboarding/AvailabilityForm';
+import { onboardingSchema, type OnboardingFormValues, type MentorProfile } from '@/components/onboarding/mentor/types';
+import OnboardingProgress from '@/components/onboarding/mentor/OnboardingProgress';
+import BasicInfoForm from '@/components/onboarding/mentor/BasicInfoForm';
+import ExpertiseForm from '@/components/onboarding/mentor/ExpertiseForm';
+import AvailabilityForm from '@/components/onboarding/mentor/AvailabilityForm';
+import api from '@/services/api';
+
+interface OnboardingResponse {
+  success: boolean;
+  message: string;
+  data?: {
+    profileId: number;
+    redirectTo: string;
+    approvalStatus: string;
+  };
+  error?: string;
+  code?: string;
+}
 
 const MentorOnboarding = () => {
   const [step, setStep] = useState(1);
   const [formData, setFormData] = useState<Partial<OnboardingFormValues>>({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
 
@@ -42,20 +55,62 @@ const MentorOnboarding = () => {
     setStep(3);
   };
 
-  const onSubmitAvailability = (values: OnboardingFormValues) => {
-    const finalData = { ...formData, ...values };
-    
-    // In a real application, this would make an API call to save the mentor profile
-    console.log('Submitting mentor profile:', finalData);
-    
-    toast({
-      title: "Profile Created!",
-      description: "Your mentor profile has been successfully set up.",
-    });
-    
-    setTimeout(() => {
-      navigate('/mentor/dashboard');
-    }, 1500);
+  const onSubmitAvailability = async (values: OnboardingFormValues) => {
+    const token = localStorage.getItem('token');
+    if (!token) {
+      toast({ title: "Authentication Error", description: "Please log in again", variant: "destructive" });
+      navigate('/login');
+      return;
+    }
+
+    try {
+      setIsSubmitting(true);
+      
+      const payload = {
+        ...formData,
+        ...values,
+        yearsOfExperience: Number(values.yearsOfExperience) || 0
+      };
+
+      const response = await api.post('/mentors/onboard', payload, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      });
+
+      if (response.data.success) {
+        toast({
+          title: "Success",
+          description: response.data.message || "Profile submitted successfully",
+          variant: "default"
+        });
+        navigate(response.data.data.redirectTo);
+      }
+    } catch (error: any) {
+      console.error('Submission error:', error);
+      
+      let errorMessage = "Failed to submit profile";
+      if (error.response?.data?.error) {
+        errorMessage = error.response.data.error;
+      }
+      if (error.response?.status === 403) {
+        errorMessage = error.response.data.error || "You don't have permission to complete onboarding. Please ensure you are registered as a mentor.";
+      } else if (error.response?.status === 401) {
+        errorMessage = "Session expired. Please log in again.";
+        navigate('/login');
+      } else if (error.response?.data?.missingFields) {
+        errorMessage = `Missing required fields: ${error.response.data.missingFields.join(', ')}`;
+      }
+
+      toast({
+        title: "Error",
+        description: errorMessage,
+        variant: "destructive"
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -97,6 +152,7 @@ const MentorOnboarding = () => {
                 form={form} 
                 onSubmit={onSubmitAvailability}
                 onBack={() => setStep(2)}
+                isSubmitting={isSubmitting}
               />
             )}
           </CardContent>

@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
@@ -9,32 +8,110 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Eye, EyeOff } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
+import { useToast } from '@/hooks/use-toast';
+
+interface RegisterResponse {
+  token: string;
+  user: {
+    id: number;
+    email: string;
+    full_name: string;
+    role: 'mentee' | 'mentor';
+    status: string;
+   };
+  errors?: Record<string, string>;
+  message?: string;
+}
 
 const Register = () => {
   const [searchParams] = useSearchParams();
   const defaultRole = searchParams.get('role') || 'mentee';
-  const [role, setRole] = useState(defaultRole);
+  const [role, setRole] = useState<'mentee' | 'mentor'>(defaultRole as 'mentee' | 'mentor');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [errors, setErrors] = useState<Record<string, string>>({});
   const navigate = useNavigate();
+  const { toast } = useToast();
+
+  const validateForm = () => {
+    const newErrors: Record<string, string> = {};
+    
+    if (!name.trim()) newErrors.full_name = 'Full name is required';
+    if (!email.trim()) newErrors.email = 'Email is required';
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) newErrors.email = 'Invalid email format';
+    if (!password) newErrors.password = 'Password is required';
+    else if (password.length < 8) newErrors.password = 'Password must be at least 8 characters';
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
     
-    // Simulate registration API call
-    setTimeout(() => {
-      // Redirect to onboarding based on role
-      if (role === 'mentor') {
-        navigate('/onboarding/mentor');
-      } else {
-        navigate('/onboarding/mentee');
-      }
+    if (!validateForm()) {
       setIsLoading(false);
-    }, 1000);
+      return;
+    }
+
+    try {
+      const response = await fetch('http://localhost:5000/api/auth/register', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          email,
+          password,
+          full_name: name,
+          role
+        })
+      });
+
+      const data: RegisterResponse = await response.json();
+
+      if (!response.ok) {
+        // Handle backend validation errors
+        if (data.errors) {
+          setErrors(data.errors);
+          throw new Error('Validation errors occurred');
+        }
+        throw new Error(data.message || 'Registration failed');
+      }
+
+      // Store authentication data
+      localStorage.setItem('token', data.token);
+      localStorage.setItem('user', JSON.stringify({
+        id: data.user.id,
+        email: data.user.email,
+        full_name: data.user.full_name,
+        role: data.user.role,
+        status: data.user.status
+      }));
+
+      toast({
+        title: "Registration Successful",
+        description: `Welcome, ${data.user.full_name}!`,
+      });
+
+      // Redirect to login page instead of onboarding
+      navigate('/login');
+
+    } catch (error) {
+      console.error('Registration error:', error);
+      
+      toast({
+        title: "Registration Failed",
+        description: error instanceof Error ? error.message : "An error occurred during registration",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -50,7 +127,11 @@ const Register = () => {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <Tabs defaultValue={role} onValueChange={setRole} className="mb-6">
+              <Tabs 
+                defaultValue={role} 
+                onValueChange={(value) => setRole(value as 'mentee' | 'mentor')}
+                className="mb-6"
+              >
                 <TabsList className="grid w-full grid-cols-2">
                   <TabsTrigger value="mentee">I'm a Mentee</TabsTrigger>
                   <TabsTrigger value="mentor">I'm a Mentor</TabsTrigger>
@@ -76,7 +157,11 @@ const Register = () => {
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     required
+                    className={errors.full_name ? 'border-red-500' : ''}
                   />
+                  {errors.full_name && (
+                    <p className="text-sm text-red-500">{errors.full_name}</p>
+                  )}
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="email">Email</Label>
@@ -87,7 +172,11 @@ const Register = () => {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     required
+                    className={errors.email ? 'border-red-500' : ''}
                   />
+                  {errors.email && (
+                    <p className="text-sm text-red-500">{errors.email}</p>
+                  )}
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="password">Password</Label>
@@ -99,6 +188,8 @@ const Register = () => {
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       required
+                      minLength={8}
+                      className={errors.password ? 'border-red-500' : ''}
                     />
                     <button 
                       type="button"
@@ -111,6 +202,9 @@ const Register = () => {
                       }
                     </button>
                   </div>
+                  {errors.password && (
+                    <p className="text-sm text-red-500">{errors.password}</p>
+                  )}
                 </div>
                 <div className="text-sm text-muted-foreground">
                   By clicking continue, you agree to our{' '}
@@ -123,7 +217,15 @@ const Register = () => {
                   </Link>.
                 </div>
                 <Button type="submit" className="w-full" disabled={isLoading}>
-                  {isLoading ? "Creating account..." : "Create account"}
+                  {isLoading ? (
+                    <>
+                      <svg className="animate-spin -ml-1 mr-2 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                      </svg>
+                      Creating account...
+                    </>
+                  ) : "Create account"}
                 </Button>
               </form>
               
