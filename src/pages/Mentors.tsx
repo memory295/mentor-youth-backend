@@ -18,7 +18,42 @@ const Mentors = () => {
     { id: 'cyber', name: 'Cybersecurity' }
   ];
 
-  const [mentors, setMentors] = useState([]);
+  interface BackendMentor {
+    id: number;
+    full_name: string;
+    profile_picture?: string;
+  // Backend currently (route /api/mentors) sends field_of_expertise already split into an array.
+  // But fallback/newer controller variant may send it as a raw comma-separated string.
+  field_of_expertise?: string | string[];
+  company?: string;
+  bio?: string;
+  // Can be a comma-separated string OR a JSON string array (from onboarding which stores JSON.stringify).
+  skills?: string;
+    years_of_experience?: number;
+    linkedin_url?: string;
+    github_url?: string;
+    completed_mentorships?: number;
+    avg_rating?: number;
+  }
+
+  interface UIMentor {
+    id: number;
+    full_name: string;
+    profile_picture?: string;
+    field_of_expertise?: string;
+    company: string;
+    expertise: string[];      // canonical array
+    categories: string[];     // normalized for tab filtering
+    bio: string;
+    skills?: string;
+    years_of_experience: number;
+    linkedin_url?: string;
+    github_url?: string;
+    completed_mentorships?: number;
+    avg_rating?: number;
+  }
+
+  const [mentors, setMentors] = useState<UIMentor[]>([]);
   const [activeCategory, setActiveCategory] = useState('all');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -29,7 +64,93 @@ const Mentors = () => {
       const params = category === 'all' ? {} : { skills: category };
       const response = await api.get('/mentors', { params });
       console.log('Mentors fetched:', response.data);
-      setMentors(response.data.mentors || []);
+
+      // Backend returns { success: true, data: [...] }
+      const raw: BackendMentor[] = Array.isArray(response.data)
+        ? response.data as BackendMentor[]
+        : Array.isArray(response.data.data)
+          ? response.data.data as BackendMentor[]
+          : [];
+
+      // Normalize to UI shape
+      const normalized: UIMentor[] = raw.map(m => {
+        // Handle expertise/skills from different possible formats
+        let expertise: string[] = [];
+        // field_of_expertise may be array already or a string
+        if (m.field_of_expertise) {
+          if (Array.isArray(m.field_of_expertise)) {
+            expertise = expertise.concat(
+              m.field_of_expertise
+                .filter(v => typeof v === 'string')
+                .map(s => s.trim())
+                .filter(Boolean)
+            );
+          } else if (typeof m.field_of_expertise === 'string') {
+            expertise = expertise.concat(
+              m.field_of_expertise
+                .split(',')
+                .map(s => s.trim())
+                .filter(Boolean)
+            );
+          }
+        }
+        // skills may be comma-separated or JSON stringified array
+        if (m.skills) {
+          let skillsArray: string[] = [];
+            const trimmed = m.skills.trim();
+            if ((trimmed.startsWith('[') && trimmed.endsWith(']')) || (trimmed.startsWith('"['))) {
+              try {
+                const parsed = JSON.parse(trimmed);
+                if (Array.isArray(parsed)) {
+                  skillsArray = parsed.filter(v => typeof v === 'string').map(s => s.trim()).filter(Boolean);
+                }
+              } catch {
+                // fallback to comma split below
+              }
+            }
+            if (skillsArray.length === 0) {
+              skillsArray = m.skills.split(',').map(s => s.trim()).filter(Boolean);
+            }
+            expertise = expertise.concat(skillsArray);
+        }
+        // De-duplicate while preserving order
+        const seen = new Set();
+        expertise = expertise.filter(item => {
+          if (!item || seen.has(item.toLowerCase())) return false;
+          seen.add(item.toLowerCase());
+          return true;
+        });
+        if (expertise.length === 0) {
+          expertise = ['General Mentoring'];
+        }
+        
+        const categories = expertise
+          .filter(e => typeof e === 'string')
+          .map(e => e.toLowerCase())
+          .map(e => e.replace(/[^a-z0-9]+/g,'').trim())
+          .filter(Boolean);
+        
+        return {
+          id: m.id,
+          full_name: m.full_name,
+          profile_picture: m.profile_picture,
+          field_of_expertise: Array.isArray(m.field_of_expertise)
+            ? m.field_of_expertise.join(', ')
+            : (m.field_of_expertise || ''),
+          company: m.company || 'Not specified',
+          expertise,
+          categories,
+          bio: m.bio || 'Experienced professional ready to share knowledge and guide the next generation.',
+          skills: m.skills,
+          years_of_experience: m.years_of_experience || 0,
+          linkedin_url: m.linkedin_url,
+          github_url: m.github_url,
+          completed_mentorships: m.completed_mentorships || 0,
+          avg_rating: m.avg_rating || 0
+        };
+      });
+
+      setMentors(normalized);
     } catch (err) {
       console.error('Error fetching mentors:', err);
       setError('Failed to load mentors. Please try again later.');
@@ -42,35 +163,63 @@ const Mentors = () => {
     fetchMentors(activeCategory);
   }, [activeCategory]);
 
-  const MentorCard = ({ mentor }) => (
+  const MentorCard = ({ mentor }: { mentor: UIMentor }) => (
     <Card className="h-full">
       <CardContent className="p-6">
         <div className="flex flex-col h-full">
           <div className="mb-4">
-            <div className="w-20 h-20 bg-must-blue/10 rounded-full flex items-center justify-center mb-3">
-              <span className="text-xl font-bold text-must-blue">
-                {mentor.name.split(' ').map(n => n[0]).join('')}
-              </span>
+            {/* Profile Picture */}
+            <div className="w-20 h-20 rounded-full overflow-hidden mb-3 bg-must-blue/10 flex items-center justify-center">
+              {mentor.profile_picture ? (
+                <img 
+                  src={mentor.profile_picture} 
+                  alt={mentor.full_name}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <span className="text-xl font-bold text-must-blue">
+                  {mentor.full_name.split(' ').map(n => n[0]).join('')}
+                </span>
+              )}
             </div>
-            <h3 className="text-xl font-semibold">{mentor.name}</h3>
-            <p className="text-must-blue-dark">{mentor.title}</p>
-            <p className="text-gray-500 text-sm">{mentor.company}</p>
+            
+            {/* Key Info #1: Name & Expertise */}
+            <h3 className="text-xl font-semibold">{mentor.full_name}</h3>
+            <p className="text-must-blue-dark font-medium">
+              {Array.isArray(mentor.expertise) 
+                ? mentor.expertise.slice(0,2).join(', ') 
+                : mentor.field_of_expertise || 'Mentor'}
+            </p>
+            
+            {/* Key Info #2: Company & Experience */}
+            <p className="text-gray-600 text-sm">
+              {mentor.company && `${mentor.company} • `}
+              {mentor.years_of_experience} years experience
+            </p>
           </div>
           
+          {/* Key Info #3: Skills */}
           <div className="mb-4 flex flex-wrap gap-2">
-            {mentor.skills.map((skill, i) => (
-              <Badge key={i} variant="outline" className="bg-must-blue/5">
-                {skill}
-              </Badge>
-            ))}
+            {(Array.isArray(mentor.expertise) ? mentor.expertise :
+              mentor.skills ? mentor.skills.split(',').map(s => s.trim()) :
+              [mentor.field_of_expertise || 'General Mentoring']
+            )
+              .filter(s => typeof s === 'string' && s.length > 0)
+              .slice(0, 3)
+              .map((skill, i) => (
+                <Badge key={i} variant="outline" className="bg-must-blue/5">
+                  {skill}
+                </Badge>
+              ))}
           </div>
           
-          <p className="text-sm mb-4 flex-grow">{mentor.bio}</p>
+          {/* Key Info #4: Bio */}
+          <p className="text-sm mb-4 flex-grow line-clamp-3">
+            {mentor.bio || 'Experienced professional ready to share knowledge and guide the next generation.'}
+          </p>
           
           <div className="mt-auto">
-            <p className="text-sm text-gray-600 mb-3">
-              <strong>Availability:</strong> {mentor.availability}
-            </p>
+            {/* Availability removed (no backend field). Could compute later. */}
             <Button asChild className="w-full">
               <Link to={`/mentors/${mentor.id}/request`}>Request Mentorship</Link>
             </Button>

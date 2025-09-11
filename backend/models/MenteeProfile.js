@@ -10,10 +10,15 @@ class MenteeProfile {
   }
 
   static async findByUserId(userId) {
-    const [profiles] = await db.query(
-      'SELECT * FROM mentee_profiles WHERE user_id = ?',
-      [userId]
-    );
+    const [profiles] = await db.promise().query(`
+      SELECT 
+        mp.*,
+        u.full_name,
+        u.email
+      FROM mentee_profiles mp
+      JOIN users u ON mp.user_id = u.id
+      WHERE mp.user_id = ?
+    `, [userId]);
     return profiles[0];
   }
 
@@ -71,6 +76,32 @@ class MenteeProfile {
       [userId]
     );
     return profiles[0];
+  }
+
+  static async getAllWithUserDetails() {
+    try {
+      const [profiles] = await db.query(
+        `SELECT 
+          mp.*,
+          u.email, 
+          u.full_name, 
+          u.profile_picture,
+          u.role, 
+          u.status 
+         FROM mentee_profiles mp
+         JOIN users u ON mp.user_id = u.id
+         WHERE u.status = 'active'
+         ORDER BY mp.created_at DESC`
+      );
+      return profiles;
+    } catch (err) {
+      // Gracefully handle missing table error (ER_NO_SUCH_TABLE)
+      if (err.code === 'ER_NO_SUCH_TABLE') {
+        console.warn('mentee_profiles table missing; returning empty mentee list');
+        return [];
+      }
+      throw err;
+    }
   }
 }
 

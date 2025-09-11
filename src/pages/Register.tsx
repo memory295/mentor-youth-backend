@@ -11,14 +11,25 @@ import Footer from '@/components/Footer';
 import { useToast } from '@/hooks/use-toast';
 
 interface RegisterResponse {
-  token: string;
-  user: {
+  success?: boolean;
+  token?: string;
+  user?: {
     id: number;
     email: string;
     full_name: string;
     role: 'mentee' | 'mentor';
     status: string;
-   };
+  };
+  data?: {
+    token: string;
+    user: {
+      id: number;
+      email: string;
+      full_name: string;
+      role: 'mentee' | 'mentor';
+      status: string;
+    };
+  };
   errors?: Record<string, string>;
   message?: string;
 }
@@ -83,19 +94,28 @@ const Register = () => {
         throw new Error(data.message || 'Registration failed');
       }
 
+      // Handle both direct response and nested data structure
+      const responseData = data.data || data;
+      const token = responseData.token || data.token;
+      const user = responseData.user || data.user;
+
+      if (!token || !user) {
+        throw new Error('Invalid response format from server');
+      }
+
       // Store authentication data
-      localStorage.setItem('token', data.token);
+      localStorage.setItem('token', token);
       localStorage.setItem('user', JSON.stringify({
-        id: data.user.id,
-        email: data.user.email,
-        full_name: data.user.full_name,
-        role: data.user.role,
-        status: data.user.status
+        id: user.id,
+        email: user.email,
+        full_name: user.full_name,
+        role: user.role,
+        status: user.status
       }));
 
       toast({
         title: "Registration Successful",
-        description: `Welcome, ${data.user.full_name}!`,
+        description: `Welcome, ${user.full_name}!`,
       });
 
       // Redirect to login page instead of onboarding

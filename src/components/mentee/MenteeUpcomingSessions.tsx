@@ -4,27 +4,17 @@ import { Button } from "@/components/ui/button";
 import { Calendar, Clock } from "lucide-react";
 import { Link } from "react-router-dom";
 
-const MenteeUpcomingSessions = () => {
-  const upcomingSessions = [
-    {
-      id: 1,
-      title: "React Performance Optimization",
-      mentor: "Jane Doe",
-      date: "2025-04-24",
-      time: "15:00",
-      duration: "60",
-      meetingLink: "https://meet.google.com/abc-defg-hij"
-    },
-    {
-      id: 2,
-      title: "API Design Best Practices",
-      mentor: "Michael Johnson",
-      date: "2025-04-26",
-      time: "10:00",
-      duration: "45",
-      meetingLink: "https://meet.google.com/xyz-uvwx-yz"
-    }
-  ];
+interface MenteeUpcomingSessionsProps {
+  sessions: Array<{
+    id: number;
+    mentor_name: string;
+    session_title: string;
+    scheduled_date: string;
+    status: string;
+  }>;
+}
+
+const MenteeUpcomingSessions = ({ sessions = [] }: MenteeUpcomingSessionsProps) => {
 
   return (
     <Card>
@@ -39,30 +29,30 @@ const MenteeUpcomingSessions = () => {
       </CardHeader>
       <CardContent>
         <div className="space-y-4">
-          {upcomingSessions.map((session) => (
+          {sessions.map((session) => (
             <div
               key={session.id}
               className="flex flex-col md:flex-row justify-between p-4 border rounded-md hover:bg-muted/50 transition-colors"
             >
               <div className="space-y-2">
-                <h4 className="font-semibold">{session.title}</h4>
-                <p className="text-sm text-muted-foreground">with {session.mentor}</p>
+                <h4 className="font-semibold">{session.session_title}</h4>
+                <p className="text-sm text-muted-foreground">with {session.mentor_name}</p>
                 <div className="flex items-center space-x-4 text-sm">
                   <span className="flex items-center">
                     <Calendar className="w-4 h-4 mr-1" />
-                    {session.date}
+                    {new Date(session.scheduled_date).toLocaleDateString()}
                   </span>
                   <span className="flex items-center">
                     <Clock className="w-4 h-4 mr-1" />
-                    {session.time} ({session.duration} min)
+                    {new Date(session.scheduled_date).toLocaleTimeString()}
                   </span>
                 </div>
               </div>
               <div className="mt-4 md:mt-0 flex items-center space-x-2">
                 <Button asChild>
-                  <a href={session.meetingLink} target="_blank" rel="noopener noreferrer">
-                    Join Session
-                  </a>
+                  <Link to={`/mentee/sessions/${session.id}`}>
+                    View Details
+                  </Link>
                 </Button>
               </div>
             </div>

@@ -5,8 +5,11 @@ const mentorController = require('../controllers/mentorController');
 const db = require('../config/database');
 const MentorProfile = require('../models/MentorProfile');
 
-// Get all mentors (active only)
-router.get('/', auth, mentorController.getAllMentors);
+// Get all mentors (active only) - public route
+router.get('/', mentorController.getAllMentorsForMentees);
+
+// Get mentor dashboard data
+router.get('/dashboard', auth, mentorController.getDashboardData);
 
 // Get mentor details
 router.get('/:id', auth, mentorController.getMentorDetails);
@@ -26,7 +29,7 @@ router.get('/profile/status', auth, async (req, res) => {
       return res.json({ completed: false });
     }
 
-    const completed = profile.job_title && profile.company;
+    const completed = profile.field_of_expertise && profile.company;
     res.json({ completed });
   } catch (error) {
     console.error('Profile check error:', error);
@@ -40,9 +43,14 @@ router.get('/profile/status', auth, async (req, res) => {
 // Mentor onboarding endpoint - updated version
 router.post('/onboard', auth.allowPendingForOnboarding, async (req, res) => {
   try {
-    // Validate required fields
-    const requiredFields = ['fullName', 'jobTitle', 'company', 'yearsOfExperience'];
+    // Validate required fields - accept both jobTitle and field_of_expertise for compatibility
+    const jobTitle = req.body.jobTitle || req.body.field_of_expertise;
+    const requiredFields = ['fullName', 'company', 'yearsOfExperience'];
     const missingFields = requiredFields.filter(field => !req.body[field]);
+    
+    if (!jobTitle) {
+      missingFields.push('jobTitle or field_of_expertise');
+    }
     
     if (missingFields.length > 0) {
       return res.status(400).json({
@@ -54,7 +62,6 @@ router.post('/onboard', auth.allowPendingForOnboarding, async (req, res) => {
 
     const {
       fullName,
-      jobTitle,
       company,
       yearsOfExperience,
       skills = '',
@@ -63,6 +70,9 @@ router.post('/onboard', auth.allowPendingForOnboarding, async (req, res) => {
       availability = '',
       bio = ''
     } = req.body;
+
+    // Use jobTitle as field_of_expertise for database storage
+    const field_of_expertise = jobTitle;
 
     // Process skills
     const skillsArray = skills.split(',').map(s => s.trim()).filter(s => s);
@@ -77,7 +87,7 @@ router.post('/onboard', auth.allowPendingForOnboarding, async (req, res) => {
         INSERT INTO mentor_profiles (
           user_id,
           full_name,
-          job_title,
+          field_of_expertise,
           company,
           years_of_experience,
           skills,
@@ -90,7 +100,7 @@ router.post('/onboard', auth.allowPendingForOnboarding, async (req, res) => {
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON DUPLICATE KEY UPDATE
           full_name = VALUES(full_name),
-          job_title = VALUES(job_title),
+          field_of_expertise = VALUES(field_of_expertise),
           company = VALUES(company),
           years_of_experience = VALUES(years_of_experience),
           skills = VALUES(skills),
@@ -104,7 +114,7 @@ router.post('/onboard', auth.allowPendingForOnboarding, async (req, res) => {
       `, [
         req.auth.user.id,
         fullName,
-        jobTitle,
+        field_of_expertise,
         company,
         Number(yearsOfExperience),
         JSON.stringify(skillsArray),

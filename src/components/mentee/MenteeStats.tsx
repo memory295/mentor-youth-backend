@@ -2,7 +2,19 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { Users, Book, Calendar, MessageSquare } from "lucide-react";
 
-const MenteeStats = () => {
+interface MenteeStatsProps {
+  totalMentors: number;
+  completedSessions: number;
+  upcomingSessions: number;
+  pendingRequests: number;
+}
+
+const MenteeStats = ({
+  totalMentors,
+  completedSessions,
+  upcomingSessions,
+  pendingRequests
+}: MenteeStatsProps) => {
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
       <Card>
@@ -12,7 +24,7 @@ const MenteeStats = () => {
           </div>
           <div>
             <p className="text-sm font-medium text-muted-foreground">My Mentors</p>
-            <h3 className="text-2xl font-bold">2</h3>
+            <h3 className="text-2xl font-bold">{totalMentors}</h3>
           </div>
         </CardContent>
       </Card>
@@ -22,8 +34,8 @@ const MenteeStats = () => {
             <Book className="h-6 w-6 text-must-teal" />
           </div>
           <div>
-            <p className="text-sm font-medium text-muted-foreground">Active Projects</p>
-            <h3 className="text-2xl font-bold">3</h3>
+            <p className="text-sm font-medium text-muted-foreground">Completed Sessions</p>
+            <h3 className="text-2xl font-bold">{completedSessions}</h3>
           </div>
         </CardContent>
       </Card>
@@ -34,7 +46,7 @@ const MenteeStats = () => {
           </div>
           <div>
             <p className="text-sm font-medium text-muted-foreground">Upcoming Sessions</p>
-            <h3 className="text-2xl font-bold">2</h3>
+            <h3 className="text-2xl font-bold">{upcomingSessions}</h3>
           </div>
         </CardContent>
       </Card>
@@ -44,8 +56,8 @@ const MenteeStats = () => {
             <MessageSquare className="h-6 w-6 text-must-blue-dark" />
           </div>
           <div>
-            <p className="text-sm font-medium text-muted-foreground">Unread Messages</p>
-            <h3 className="text-2xl font-bold">5</h3>
+            <p className="text-sm font-medium text-muted-foreground">Pending Requests</p>
+            <h3 className="text-2xl font-bold">{pendingRequests}</h3>
           </div>
         </CardContent>
       </Card>

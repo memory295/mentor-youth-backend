@@ -39,31 +39,34 @@ const Login = () => {
         password
       });
 
+      // Handle both nested data format and direct format
+      const responseData = response.data.data || response.data;
+
       // Validate response structure
-      if (!response.data?.token || !response.data?.user?.id || !response.data?.user?.role) {
+      if (!responseData?.token || !responseData?.user?.id || !responseData?.user?.role) {
+        console.error('Invalid response structure:', responseData);
         throw new Error("Invalid server response format");
       }
 
       // Store authentication data
-      localStorage.setItem('token', response.data.token);
+      localStorage.setItem('token', responseData.token);
       localStorage.setItem('user', JSON.stringify({
-        userId: response.data.user.id,  // Explicit userId
-        id: response.data.user.id,      // For compatibility
-        email: response.data.user.email,
-        full_name: response.data.user.full_name,
-        role: response.data.user.role,
-        status: response.data.user.status
+        userId: responseData.user.id,  // Explicit userId
+        id: responseData.user.id,      // For compatibility
+        email: responseData.user.email,
+        full_name: responseData.user.full_name,
+        role: responseData.user.role,
+        status: responseData.user.status
       }));
 
       // Show success message
       toast({
         title: "Login Successful",
-        description: `Welcome back, ${response.data.user.full_name || 'User'}!`,
+        description: `Welcome back, ${responseData.user.full_name || 'User'}!`,
       });
 
-      // Redirect based on role
-      // Redirect based on status and role
-const { role, status } = response.data.user;
+      // Redirect based on role and status
+      const { role, status } = responseData.user;
 
 if (status === 'pending') {
   // Redirect to onboarding if the account is pending

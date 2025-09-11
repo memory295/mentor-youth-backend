@@ -1,8 +1,9 @@
 const successResponse = (res, data = {}, statusCode = 200) => {
-  return res.status(statusCode).json({
+  const response = {
     success: true,
-    ...data
-  });
+    data: Array.isArray(data) ? data : (data.data || data)
+  };
+  return res.status(statusCode).json(response);
 };
 
 

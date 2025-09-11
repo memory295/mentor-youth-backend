@@ -26,6 +26,7 @@ import MenteeOnboarding from "./pages/onboarding/MenteeOnboarding";
 // Mentor Pages
 import MentorDashboard from "./pages/mentor/MentorDashboard";
 import MentorProfile from "./pages/mentor/MentorProfile";
+import MentorMentees from "./pages/mentor/MentorMentees";
 
 // Mentee Pages
 import MenteeDashboard from "./pages/mentee/MenteeDashboard";
@@ -47,7 +48,7 @@ const queryClient = new QueryClient();
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
-    <BrowserRouter>
+    <BrowserRouter future={{ v7_relativeSplatPath: true }}>
     <TooltipProvider>
       <AuthProvider> 
       <Toaster />
@@ -72,6 +73,7 @@ const App = () => (
           
           {/* Mentor Routes */}
           <Route path="/mentor/dashboard" element={<MentorDashboard />} />
+          <Route path="/mentor/mentees" element={<MentorMentees />} />
           <Route path="/mentor/profile" element={<MentorProfile />} />
           
           {/* Mentee Routes */}

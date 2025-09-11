@@ -4,13 +4,67 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Calendar, Users, MessageSquare, Book } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useAuth } from '@/contexts/AuthContext';
+import { useEffect, useState } from 'react';
+import api from '@/services/api';
+
+interface MentorDashboardData {
+  activeMentees: number;
+  activeProjects: number;
+  upcomingSessions: number;
+  unreadMessages: number;
+  recentActivities: Array<{
+    mentee_name: string;
+    action: string;
+    project: string;
+    time: string;
+  }>;
+  upcomingSessions_list: Array<{
+    mentee_name: string;
+    topic: string;
+    scheduled_date: string;
+    duration: string;
+  }>;
+}
 
 const MentorDashboard = () => {
+  const { user, loading: authLoading } = useAuth();
+  const [dashboardData, setDashboardData] = useState<MentorDashboardData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const fetchDashboardData = async () => {
+      try {
+        const response = await api.get('/mentors/dashboard');
+        // Handle both nested and direct response formats
+        const dashboardData = response.data.data || response.data;
+        setDashboardData(dashboardData);
+      } catch (err: any) {
+        console.error('Dashboard error:', err);
+        setError(err.response?.data?.message || 'Failed to load dashboard data');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    if (!authLoading && user) {
+      fetchDashboardData();
+    } else if (!authLoading && !user) {
+      setError('User not authenticated.');
+      setLoading(false);
+    }
+  }, [user, authLoading]);
+
+  if (authLoading || loading) return <div>Loading dashboard...</div>;
+  if (error) return <div className="text-red-600">{error}</div>;
+  if (!dashboardData) return <div>No dashboard data available.</div>;
+
   return (
     <DashboardLayout role="mentor">
       <div className="space-y-6">
         <div>
-          <h1 className="text-3xl font-bold">Welcome back, Jane</h1>
+          <h1 className="text-3xl font-bold">Welcome back, {user?.full_name || user?.name || 'Mentor'}</h1>
           <p className="text-muted-foreground">Here's what's happening with your mentees and projects.</p>
         </div>
         
@@ -23,7 +77,7 @@ const MentorDashboard = () => {
               </div>
               <div>
                 <p className="text-sm font-medium text-muted-foreground">Active Mentees</p>
-                <h3 className="text-2xl font-bold">8</h3>
+                <h3 className="text-2xl font-bold">{dashboardData.activeMentees}</h3>
               </div>
             </CardContent>
           </Card>
@@ -34,7 +88,7 @@ const MentorDashboard = () => {
               </div>
               <div>
                 <p className="text-sm font-medium text-muted-foreground">Active Projects</p>
-                <h3 className="text-2xl font-bold">5</h3>
+                <h3 className="text-2xl font-bold">{dashboardData.activeProjects}</h3>
               </div>
             </CardContent>
           </Card>
@@ -45,7 +99,7 @@ const MentorDashboard = () => {
               </div>
               <div>
                 <p className="text-sm font-medium text-muted-foreground">Upcoming Sessions</p>
-                <h3 className="text-2xl font-bold">3</h3>
+                <h3 className="text-2xl font-bold">{dashboardData.upcomingSessions}</h3>
               </div>
             </CardContent>
           </Card>
@@ -56,7 +110,7 @@ const MentorDashboard = () => {
               </div>
               <div>
                 <p className="text-sm font-medium text-muted-foreground">Unread Messages</p>
-                <h3 className="text-2xl font-bold">12</h3>
+                <h3 className="text-2xl font-bold">{dashboardData.unreadMessages}</h3>
               </div>
             </CardContent>
           </Card>
@@ -75,19 +129,14 @@ const MentorDashboard = () => {
           </CardHeader>
           <CardContent>
             <div className="space-y-4">
-              {[
-                { name: "Alex Smith", action: "pushed a new commit to", project: "React Portfolio Project", time: "2 hours ago" },
-                { name: "Maria Garcia", action: "completed task", project: "User Authentication Module", time: "5 hours ago" },
-                { name: "James Wilson", action: "submitted pull request to", project: "Python Data Analysis", time: "Yesterday" },
-                { name: "Sarah Johnson", action: "requested feedback on", project: "Mobile App UI Design", time: "2 days ago" }
-              ].map((activity, index) => (
+              {dashboardData.recentActivities.map((activity, index) => (
                 <div key={index} className="flex items-center space-x-4 p-3 rounded-md hover:bg-muted/50 transition-colors">
                   <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center font-semibold">
-                    {activity.name.split(" ").map(n => n[0]).join("")}
+                    {activity.mentee_name.split(" ").map(n => n[0]).join("")}
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium truncate">
-                      <span className="font-semibold">{activity.name}</span> {activity.action}{' '}
+                      <span className="font-semibold">{activity.mentee_name}</span> {activity.action}{' '}
                       <span className="font-semibold text-must-blue">{activity.project}</span>
                     </p>
                     <p className="text-xs text-muted-foreground">{activity.time}</p>
@@ -112,21 +161,17 @@ const MentorDashboard = () => {
           </CardHeader>
           <CardContent>
             <div className="space-y-4">
-              {[
-                { mentee: "Alex Smith", topic: "React Router Implementation", date: "Tomorrow, 3:00 PM", duration: "45 min" },
-                { mentee: "Maria Garcia", topic: "Code Review: Authentication System", date: "Apr 25, 4:30 PM", duration: "60 min" },
-                { mentee: "James Wilson", topic: "Career Guidance", date: "Apr 26, 10:00 AM", duration: "30 min" }
-              ].map((session, index) => (
+              {dashboardData.upcomingSessions_list.map((session, index) => (
                 <div key={index} className="flex items-center space-x-4 p-3 rounded-md hover:bg-muted/50 transition-colors">
                   <div className="flex-shrink-0">
                     <Calendar className="h-10 w-10 text-must-blue" />
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium truncate">
-                      <span className="font-semibold">{session.mentee}</span>: {session.topic}
+                      <span className="font-semibold">{session.mentee_name}</span>: {session.topic}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      {session.date} • {session.duration}
+                      {session.scheduled_date} • {session.duration}
                     </p>
                   </div>
                   <Button variant="outline" size="sm">Join</Button>

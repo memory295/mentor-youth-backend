@@ -12,6 +12,11 @@ interface Stats {
   mentees: number;
   activeProjects: number;
   sessions: number;
+  userChange: number;
+  mentorChange: number;
+  menteeChange: number;
+  projectChange: number;
+  sessionChange: number;
 }
 
 interface User {
@@ -36,7 +41,12 @@ const AdminDashboard = () => {
     mentors: 0,
     mentees: 0,
     activeProjects: 0,
-    sessions: 0
+    sessions: 0,
+    userChange: 0,
+    mentorChange: 0,
+    menteeChange: 0,
+    projectChange: 0,
+    sessionChange: 0
   });
   const [pendingApprovals, setPendingApprovals] = useState<User[]>([]);
   const [recentActivity, setRecentActivity] = useState<Activity[]>([]);

@@ -74,11 +74,15 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const login = async (email: string, password: string) => {
     try {
       const { data } = await api.post('/auth/login', { email, password });
-      localStorage.setItem('token', data.token);
+      
+      // Handle both nested and direct response formats
+      const responseData = data.data || data;
+      
+      localStorage.setItem('token', responseData.token);
       setUser({ 
-        ...data.user, 
-        token: data.token,
-        full_name: data.user.full_name || data.user.name
+        ...responseData.user, 
+        token: responseData.token,
+        full_name: responseData.user.full_name || responseData.user.name
       });
       navigate('/dashboard');
     } catch (error) {

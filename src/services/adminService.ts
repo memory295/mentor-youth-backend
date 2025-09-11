@@ -1,5 +1,18 @@
 import axios from 'axios';
 
+interface DashboardStats {
+  totalUsers: number;
+  mentors: number;
+  mentees: number;
+  activeProjects: number;
+  sessions: number;
+  userChange: number;
+  mentorChange: number;
+  menteeChange: number;
+  projectChange: number;
+  sessionChange: number;
+}
+
 const API_URL = 'http://localhost:5000/api/admin';
 
 // Create axios instance with default config

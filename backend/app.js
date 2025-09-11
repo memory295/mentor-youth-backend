@@ -22,8 +22,8 @@ const eventsRoutes = require('./routes/events');
 const app = express();
 
 app.use(cors({
-  origin: 'http://localhost:8080', // Your frontend origin
-  credentials: true,              // Allow cookies/authorization headers
+  origin: true, // Allow all origins in development
+  credentials: true // Allow cookies/authorization headers
 }));
 
 // 1. Security and CORS
@@ -48,6 +48,8 @@ app.use('/api/mentors', require('./routes/mentors'));
 app.use('/api/mentorships', require('./routes/mentorships'));
 app.use('/api/tasks', require('./routes/tasks'));
 app.use('/api/sessions', require('./routes/sessions'));
+app.use('/api/mentee/projects', require('./routes/mentee-projects')); // Add mentee projects routes
+app.use('/api/mentee/projects', require('./routes/mentee-projects'));
 app.use('/api/messages', require('./routes/messages'));
 app.use('/api/notifications', require('./routes/notifications'));
 

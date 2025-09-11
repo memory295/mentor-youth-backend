@@ -2,29 +2,50 @@ const { User, Project, Session } = require('../models');
 
 exports.getDashboardStats = async (req, res) => {
   try {
-    // Check if Project and Session models exist to avoid errors
-    const hasProjectModel = typeof Project !== 'undefined';
-    const hasSessionModel = typeof Session !== 'undefined';
-
-    const counts = await Promise.all([
-      User.count(),
-      User.count({ where: { role: 'mentor' } }),
-      User.count({ where: { role: 'mentee' } }),
-      User.count({ where: { status: 'pending' } }),
-      hasProjectModel ? Project.count({ where: { status: 'active' } }) : 0,
-      hasSessionModel ? Session.count() : 0
-    ]);
+    const currentDate = new Date();
+    const lastMonth = new Date(currentDate);
+    lastMonth.setMonth(lastMonth.getMonth() - 1);
     
-    const [totalUsers, mentors, mentees, pendingUsers, activeProjects, sessions] = counts;
+    const lastWeek = new Date(currentDate);
+    lastWeek.setDate(lastWeek.getDate() - 7);
+
+    // Get current counts
+    const [currentCounts] = await db.execute(`
+      SELECT
+        (SELECT COUNT(*) FROM users WHERE created_at <= ?) as totalUsers,
+        (SELECT COUNT(*) FROM users WHERE role = 'mentor' AND created_at <= ?) as mentors,
+        (SELECT COUNT(*) FROM users WHERE role = 'mentee' AND created_at <= ?) as mentees,
+        (SELECT COUNT(*) FROM projects WHERE status = 'active' AND created_at <= ?) as activeProjects,
+        (SELECT COUNT(*) FROM mentorship_sessions WHERE scheduled_date BETWEEN ? AND ?) as sessions
+    `, [currentDate, currentDate, currentDate, currentDate, lastWeek, currentDate]);
+
+    // Get previous month counts for comparison
+    const [lastMonthCounts] = await db.execute(`
+      SELECT
+        (SELECT COUNT(*) FROM users WHERE created_at <= ?) as totalUsers,
+        (SELECT COUNT(*) FROM users WHERE role = 'mentor' AND created_at <= ?) as mentors,
+        (SELECT COUNT(*) FROM users WHERE role = 'mentee' AND created_at <= ?) as mentees
+    `, [lastMonth, lastMonth, lastMonth]);
+
+    // Get previous week counts for comparison
+    const [lastWeekCounts] = await db.execute(`
+      SELECT
+        (SELECT COUNT(*) FROM projects WHERE status = 'active' AND created_at <= ?) as activeProjects,
+        (SELECT COUNT(*) FROM mentorship_sessions WHERE scheduled_date BETWEEN ? AND ?) as sessions
+    `, [lastWeek, new Date(lastWeek.getTime() - 7 * 24 * 60 * 60 * 1000), lastWeek]);
+
+    // Calculate changes
+    const changes = {
+      userChange: currentCounts.totalUsers - lastMonthCounts.totalUsers,
+      mentorChange: currentCounts.mentors - lastMonthCounts.mentors,
+      menteeChange: currentCounts.mentees - lastMonthCounts.mentees,
+      projectChange: currentCounts.activeProjects - lastWeekCounts.activeProjects,
+      sessionChange: currentCounts.sessions - lastWeekCounts.sessions
+    };
 
     res.json({
-      totalUsers,
-      mentors,
-      mentees,
-      activeProjects,
-      sessions,
-      // Include pendingUsers if needed elsewhere
-      pendingUsers 
+      ...currentCounts,
+      ...changes
     });
   }  catch (error) {
     console.error('Error in getPendingApprovals:', error); // log actual error

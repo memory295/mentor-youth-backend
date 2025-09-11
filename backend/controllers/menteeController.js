@@ -103,16 +103,30 @@ exports.requestMentorship = async (req, res) => {
 
 exports.getAllMentees = async (req, res) => {
   try {
+    console.log('getAllMentees called by user:', req.auth?.user);
+    
     // You may want to adjust this depending on your data model
     const mentees = await MenteeProfile.getAllWithUserDetails();
+    console.log('Mentees fetched:', mentees?.length || 0);
 
     if (!mentees || mentees.length === 0) {
-      return successResponse(res, [], 'No mentees found');
+      return res.json({
+        success: true,
+        data: [],
+        message: 'No mentees found'
+      });
     }
 
-    successResponse(res, mentees);
+    res.json({
+      success: true,
+      data: mentees
+    });
   } catch (err) {
-    errorResponse(res, err.message || 'Failed to fetch mentees');
+    console.error('Error in getAllMentees:', err);
+    res.status(400).json({
+      success: false,
+      error: err.message || 'Failed to fetch mentees'
+    });
   }
 };
 
@@ -300,7 +314,7 @@ exports.getDashboardData = async (req, res) => {
 
     // Get active mentorships
     const [activeMentorships] = await db.execute(
-      `SELECT m.id, u.full_name as mentor_name, mp.job_title as mentor_title, 
+      `SELECT m.id, u.full_name as mentor_name, mp.field_of_expertise as mentor_title, 
               mp.company as mentor_company, m.status, m.start_date, me.goals
        FROM mentorships m
        JOIN users u ON m.mentor_id = u.id

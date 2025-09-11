@@ -64,15 +64,28 @@ exports.register = async (req, res) => {
       console.log("Mentee profile insertion result:", result);
     }
 
-    successResponse(res, {
+    // Generate JWT token for immediate login
+    const token = jwt.sign(
+      { 
+        userId: user.id, 
+        email: user.email, 
+        role: user.role 
+      },
+      process.env.JWT_SECRET,
+      { expiresIn: '24h' }
+    );
+
+    res.status(201).json({
       success: true,
-      message: 'Registration successful! Please log in.',
+      token,
       user: {
         id: user.id,
         email: user.email,
-        role: user.role
+        full_name: user.full_name,
+        role: user.role,
+        status: user.status
       }
-    }, 201);
+    });
   } catch (err) {
     console.error('Detailed registration error:', {
       message: err.message,
@@ -131,7 +144,8 @@ exports.login = async (req, res) => {
     );
 
     console.log('User logged in:', { userId: user.id, role: user.role, email });
-    successResponse(res, {
+    res.json({
+      success: true,
       message: 'Login successful',
       user: {
         id: user.id,
@@ -143,7 +157,7 @@ exports.login = async (req, res) => {
         profile: profile || null
       },
       token
-    }, 200);
+    });
   } catch (err) {
     console.error('Login error:', {
       message: err.message,
