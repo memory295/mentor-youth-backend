@@ -39,9 +39,12 @@ const MenteeDashboard = () => {
     const fetchDashboardData = async () => {
       try {
         console.log('Fetching dashboard data...');
-        const response = await api.get('/mentee/dashboard');
-        console.log('Dashboard response:', response);
-        setDashboardData(response.data);
+  const response = await api.get('/mentee/dashboard');
+  console.log('Dashboard response:', response);
+  const wrapped = response.data;
+  // Backend shape: { success: true, data: { ...dashboardFields } }
+  const payload = wrapped?.data || wrapped; // fallback
+  setDashboardData(payload as MenteeDashboardData);
       } catch (err: any) {
         console.error('Dashboard error details:', {
           status: err.response?.status,
@@ -51,8 +54,10 @@ const MenteeDashboard = () => {
 
         if (err.response?.status === 400) {
           setError(err.response.data?.message || 'Please complete your mentee profile first');
+        } else if (err.response?.status === 403) {
+          setError(err.response.data?.message || 'Account not yet active. Awaiting approval.');
         } else {
-          setError('Failed to load dashboard data.');
+          setError(err.response?.data?.message || 'Failed to load dashboard data.');
         }
       } finally {
         setLoading(false);

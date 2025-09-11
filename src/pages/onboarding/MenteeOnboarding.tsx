@@ -125,9 +125,10 @@ const MenteeOnboarding = () => {
     });
 
     if (response.data.success) {
-      toast({ title: "Success!", description: response.data.message || "Profile saved" });
-      const redirectTo = response.data.redirectTo || '/mentee/dashboard';
-      navigate(redirectTo);
+      const payload = response.data.data || response.data; // successResponse wrapper vs raw
+      toast({ title: 'Success!', description: payload.message || 'Profile submitted for approval' });
+      navigate('/waiting-approval');
+      return;
     }
   } catch (error) {
     console.error('Full error:', error);

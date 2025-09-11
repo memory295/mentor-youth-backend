@@ -22,13 +22,12 @@ const Mentors = () => {
     id: number;
     full_name: string;
     profile_picture?: string;
-  // Backend currently (route /api/mentors) sends field_of_expertise already split into an array.
-  // But fallback/newer controller variant may send it as a raw comma-separated string.
+  // Backend currently returns this as an array of strings (e.g. ["Software Development"]).
+  // Older assumptions in the UI treated it as a comma-separated string, so support both.
   field_of_expertise?: string | string[];
-  company?: string;
-  bio?: string;
-  // Can be a comma-separated string OR a JSON string array (from onboarding which stores JSON.stringify).
-  skills?: string;
+    company?: string;
+    bio?: string;
+    skills?: string;
     years_of_experience?: number;
     linkedin_url?: string;
     github_url?: string;
@@ -76,41 +75,19 @@ const Mentors = () => {
       const normalized: UIMentor[] = raw.map(m => {
         // Handle expertise/skills from different possible formats
         let expertise: string[] = [];
-        // field_of_expertise may be array already or a string
         if (m.field_of_expertise) {
           if (Array.isArray(m.field_of_expertise)) {
             expertise = expertise.concat(
-              m.field_of_expertise
-                .filter(v => typeof v === 'string')
-                .map(s => s.trim())
-                .filter(Boolean)
+              m.field_of_expertise.map(s => (s || '').trim()).filter(Boolean)
             );
           } else if (typeof m.field_of_expertise === 'string') {
             expertise = expertise.concat(
-              m.field_of_expertise
-                .split(',')
-                .map(s => s.trim())
-                .filter(Boolean)
+              m.field_of_expertise.split(',').map(s => s.trim()).filter(Boolean)
             );
           }
         }
-        // skills may be comma-separated or JSON stringified array
         if (m.skills) {
-          let skillsArray: string[] = [];
-            const trimmed = m.skills.trim();
-            if ((trimmed.startsWith('[') && trimmed.endsWith(']')) || (trimmed.startsWith('"['))) {
-              try {
-                const parsed = JSON.parse(trimmed);
-                if (Array.isArray(parsed)) {
-                  skillsArray = parsed.filter(v => typeof v === 'string').map(s => s.trim()).filter(Boolean);
-                }
-              } catch {
-                // fallback to comma split below
-              }
-            }
-            if (skillsArray.length === 0) {
-              skillsArray = m.skills.split(',').map(s => s.trim()).filter(Boolean);
-            }
+          const skillsArray = m.skills.split(',').map(s => s.trim()).filter(Boolean);
             expertise = expertise.concat(skillsArray);
         }
         // De-duplicate while preserving order
@@ -130,13 +107,18 @@ const Mentors = () => {
           .map(e => e.replace(/[^a-z0-9]+/g,'').trim())
           .filter(Boolean);
         
+        const apiBase = (import.meta.env.VITE_API_URL || 'http://localhost:5000/api').replace(/\/$/, '');
+        const origin = apiBase.replace(/\/api$/, '');
+        let picture = m.profile_picture || '';
+        if (picture && !picture.startsWith('http')) {
+          picture = `${origin}/${picture.replace(/^\/?/, '')}`;
+        }
         return {
           id: m.id,
           full_name: m.full_name,
-          profile_picture: m.profile_picture,
-          field_of_expertise: Array.isArray(m.field_of_expertise)
-            ? m.field_of_expertise.join(', ')
-            : (m.field_of_expertise || ''),
+          profile_picture: picture || undefined,
+          // Preserve original (join array for backward compatibility where string expected)
+          field_of_expertise: Array.isArray(m.field_of_expertise) ? m.field_of_expertise.join(', ') : m.field_of_expertise,
           company: m.company || 'Not specified',
           expertise,
           categories,
@@ -175,6 +157,7 @@ const Mentors = () => {
                   src={mentor.profile_picture} 
                   alt={mentor.full_name}
                   className="w-full h-full object-cover"
+                  onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; e.currentTarget.parentElement!.innerHTML = `<span class='text-xl font-bold text-must-blue'>${mentor.full_name.split(' ').map(n => n[0]).join('')}</span>`; }}
                 />
               ) : (
                 <span className="text-xl font-bold text-must-blue">

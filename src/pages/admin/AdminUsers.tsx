@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import DashboardLayout from '@/components/DashboardLayout';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -32,6 +32,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { toast } from "@/hooks/use-toast";
+import userService from '@/services/userService';
 
 // User type definition
 type UserStatus = 'active' | 'pending' | 'suspended';
@@ -39,104 +40,96 @@ type UserRole = 'admin' | 'mentor' | 'mentee';
 
 interface UserData {
   id: number;
-  name: string;
+  full_name: string;
   email: string;
   role: UserRole;
   status: UserStatus;
-  dateJoined: string;
+  created_at: string;
 }
 
 const AdminUsers = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [roleFilter, setRoleFilter] = useState<string>('all');
-  
-  // Mock user data
-  const [users, setUsers] = useState<UserData[]>([
-    { id: 1, name: "Jane Doe", email: "jane.doe@example.com", role: "mentor", status: "active", dateJoined: "2023-04-12" },
-    { id: 2, name: "John Smith", email: "john.smith@example.com", role: "mentee", status: "active", dateJoined: "2023-05-20" },
-    { id: 3, name: "Alice Johnson", email: "alice.johnson@example.com", role: "mentee", status: "pending", dateJoined: "2023-06-15" },
-    { id: 4, name: "Robert Wilson", email: "robert.wilson@example.com", role: "mentor", status: "pending", dateJoined: "2023-07-03" },
-    { id: 5, name: "Emily Davis", email: "emily.davis@example.com", role: "admin", status: "active", dateJoined: "2023-03-10" },
-    { id: 6, name: "Michael Brown", email: "michael.brown@example.com", role: "mentee", status: "suspended", dateJoined: "2023-05-30" }
-  ]);
+  const [users, setUsers] = useState<UserData[]>([]);
+  const [pendingUsers, setPendingUsers] = useState<UserData[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
 
-  const [pendingUsers, setPendingUsers] = useState<UserData[]>([
-    { id: 101, name: "Sarah Miller", email: "sarah.miller@example.com", role: "mentor", status: "pending", dateJoined: "2023-08-05" },
-    { id: 102, name: "David Garcia", email: "david.garcia@example.com", role: "mentee", status: "pending", dateJoined: "2023-08-12" },
-    { id: 103, name: "Jennifer Lee", email: "jennifer.lee@example.com", role: "mentor", status: "pending", dateJoined: "2023-08-15" }
-  ]);
+  const loadUsers = useCallback(async (opts: { page?: number; search?: string } = {}) => {
+    try {
+      setLoading(true);
+      const params: any = { page: opts.page || page, limit: 20 };
+      if (roleFilter !== 'all') params.role = roleFilter;
+      if (statusFilter !== 'all') params.status = statusFilter;
+      if (opts.search !== undefined) params.search = opts.search;
+      else if (searchTerm) params.search = searchTerm;
+      const { users: list, pagination } = await userService.list(params);
+      setUsers(list as any);
+      setTotalPages(pagination.totalPages);
+      // derive pending subset
+      setPendingUsers(list.filter(u => u.status === 'pending'));
+    } catch (e:any) {
+      toast({ title: 'Failed to load users', description: e.message, variant: 'destructive' });
+    } finally {
+      setLoading(false);
+    }
+  }, [page, roleFilter, statusFilter, searchTerm]);
+
+  useEffect(() => { loadUsers({ page: 1 }); setPage(1); }, [roleFilter, statusFilter]);
+  useEffect(() => { const t = setTimeout(() => loadUsers({ search: searchTerm, page: 1 }), 400); return () => clearTimeout(t); }, [searchTerm]);
+  useEffect(() => { loadUsers({ page }); }, [page]);
 
   // Handler to approve a pending user
-  const handleApproveUser = (userId: number) => {
-    const userToApprove = pendingUsers.find(user => user.id === userId);
-    if (!userToApprove) return;
-
-    // Remove from pending and add to users
-    setPendingUsers(prev => prev.filter(user => user.id !== userId));
-    
-    const updatedUser = { ...userToApprove, status: 'active' as const };
-    setUsers(prev => [...prev, updatedUser]);
-    
-    toast({
-      title: "User approved",
-      description: `${userToApprove.name} has been approved.`,
-    });
+  const handleApproveUser = async (userId: number) => {
+    try {
+      await userService.updateStatus(userId, 'active');
+      toast({ title: 'User approved' });
+      loadUsers();
+    } catch (e:any) {
+      toast({ title: 'Approve failed', description: e.message, variant: 'destructive' });
+    }
   };
 
   // Handler to reject a pending user
-  const handleRejectUser = (userId: number) => {
-    const userToReject = pendingUsers.find(user => user.id === userId);
-    if (!userToReject) return;
-
-    // Just remove from pending
-    setPendingUsers(prev => prev.filter(user => user.id !== userId));
-    
-    toast({
-      title: "User rejected",
-      description: `${userToReject.name}'s application has been rejected.`,
-      variant: "destructive"
-    });
+  const handleRejectUser = async (userId: number) => {
+    try {
+      await userService.updateStatus(userId, 'suspended');
+      toast({ title: 'User rejected (suspended)' });
+      loadUsers();
+    } catch (e:any) {
+      toast({ title: 'Reject failed', description: e.message, variant: 'destructive' });
+    }
   };
 
   // Handler to change user status (activate/suspend)
-  const handleChangeUserStatus = (userId: number, newStatus: UserStatus) => {
-    setUsers(prev => prev.map(user => 
-      user.id === userId ? { ...user, status: newStatus } : user
-    ));
-    
-    const user = users.find(u => u.id === userId);
-    if (!user) return;
-    
-    toast({
-      title: `User ${newStatus === 'active' ? 'activated' : 'suspended'}`,
-      description: `${user.name} has been ${newStatus === 'active' ? 'activated' : 'suspended'}.`,
-      variant: newStatus === 'active' ? "default" : "destructive"
-    });
+  const handleChangeUserStatus = async (userId: number, newStatus: UserStatus) => {
+    try {
+      await userService.updateStatus(userId, newStatus);
+      toast({ title: 'Status updated' });
+      loadUsers();
+    } catch (e:any) {
+      toast({ title: 'Status update failed', description: e.message, variant: 'destructive' });
+    }
   };
 
   // Handler to change user role
-  const handleChangeUserRole = (userId: number, newRole: UserRole) => {
-    setUsers(prev => prev.map(user => 
-      user.id === userId ? { ...user, role: newRole } : user
-    ));
-    
-    const user = users.find(u => u.id === userId);
-    if (!user) return;
-    
-    toast({
-      title: "Role updated",
-      description: `${user.name}'s role has been changed to ${newRole}.`,
-    });
+  const handleChangeUserRole = async (userId: number, newRole: UserRole) => {
+    try {
+      await userService.updateRole(userId, newRole);
+      toast({ title: 'Role updated' });
+      loadUsers();
+    } catch (e:any) {
+      toast({ title: 'Role update failed', description: e.message, variant: 'destructive' });
+    }
   };
 
   // Filter and search users
   const filteredUsers = users.filter(user => {
-    const matchesSearch = user.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
-                         user.email.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesSearch = !searchTerm || user.full_name.toLowerCase().includes(searchTerm.toLowerCase()) || user.email.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesStatus = statusFilter === 'all' || user.status === statusFilter;
     const matchesRole = roleFilter === 'all' || user.role === roleFilter;
-    
     return matchesSearch && matchesStatus && matchesRole;
   });
 
@@ -155,7 +148,7 @@ const AdminUsers = () => {
         </div>
 
         {/* Pending Users Section */}
-        {pendingUsers.length > 0 && (
+  {pendingUsers.length > 0 && (
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center">
@@ -176,23 +169,23 @@ const AdminUsers = () => {
                         <User className="h-5 w-5 text-primary" />
                       </div>
                       <div>
-                        <h4 className="font-semibold">{user.name}</h4>
+                        <h4 className="font-semibold">{user.full_name}</h4>
                         <p className="text-sm text-muted-foreground">{user.email}</p>
                         <div className="flex items-center gap-2 mt-1">
                           <Badge variant={user.role === 'admin' ? 'default' : 
                             user.role === 'mentor' ? 'secondary' : 'outline'}>
                             {user.role}
                           </Badge>
-                          <span className="text-xs text-muted-foreground">Applied: {new Date(user.dateJoined).toLocaleDateString()}</span>
+                          <span className="text-xs text-muted-foreground">Applied: {new Date(user.created_at).toLocaleDateString()}</span>
                         </div>
                       </div>
                     </div>
                     <div className="flex items-center space-x-2">
-                      <Button size="sm" variant="outline" onClick={() => handleApproveUser(user.id)}>
+                          <Button size="sm" variant="outline" onClick={() => handleApproveUser(user.id)} disabled={loading}>
                         <UserCheck className="h-4 w-4 mr-1 text-green-500" />
                         Approve
                       </Button>
-                      <Button size="sm" variant="outline" className="text-destructive border-destructive hover:bg-destructive/10" onClick={() => handleRejectUser(user.id)}>
+                          <Button size="sm" variant="outline" className="text-destructive border-destructive hover:bg-destructive/10" onClick={() => handleRejectUser(user.id)} disabled={loading}>
                         <UserX className="h-4 w-4 mr-1" />
                         Reject
                       </Button>
@@ -272,7 +265,7 @@ const AdminUsers = () => {
                   {filteredUsers.length > 0 ? (
                     filteredUsers.map((user) => (
                       <TableRow key={user.id}>
-                        <TableCell className="font-medium">{user.name}</TableCell>
+                        <TableCell className="font-medium">{user.full_name}</TableCell>
                         <TableCell>{user.email}</TableCell>
                         <TableCell>
                           <Badge variant={user.role === 'admin' ? 'default' : 
@@ -288,7 +281,7 @@ const AdminUsers = () => {
 </Badge>
 
                         </TableCell>
-                        <TableCell>{new Date(user.dateJoined).toLocaleDateString()}</TableCell>
+                        <TableCell>{new Date(user.created_at).toLocaleDateString()}</TableCell>
                         <TableCell className="text-right">
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
@@ -308,24 +301,24 @@ const AdminUsers = () => {
                               </DropdownMenuItem>
                               <DropdownMenuSeparator />
                               <DropdownMenuLabel>Role</DropdownMenuLabel>
-                              <DropdownMenuItem onClick={() => handleChangeUserRole(user.id, 'admin')}>
+                              <DropdownMenuItem onClick={() => handleChangeUserRole(user.id, 'admin')} disabled={loading}>
                                 <Shield className="mr-2 h-4 w-4" />Set as Admin
                               </DropdownMenuItem>
-                              <DropdownMenuItem onClick={() => handleChangeUserRole(user.id, 'mentor')}>
+                              <DropdownMenuItem onClick={() => handleChangeUserRole(user.id, 'mentor')} disabled={loading}>
                                 <Shield className="mr-2 h-4 w-4" />Set as Mentor
                               </DropdownMenuItem>
-                              <DropdownMenuItem onClick={() => handleChangeUserRole(user.id, 'mentee')}>
+                              <DropdownMenuItem onClick={() => handleChangeUserRole(user.id, 'mentee')} disabled={loading}>
                                 <Shield className="mr-2 h-4 w-4" />Set as Mentee
                               </DropdownMenuItem>
                               <DropdownMenuSeparator />
                               <DropdownMenuLabel>Status</DropdownMenuLabel>
                               {user.status !== 'active' && (
-                                <DropdownMenuItem onClick={() => handleChangeUserStatus(user.id, 'active')}>
+                                <DropdownMenuItem onClick={() => handleChangeUserStatus(user.id, 'active')} disabled={loading}>
                                   <UserCheck className="mr-2 h-4 w-4 text-green-500" />Activate User
                                 </DropdownMenuItem>
                               )}
                               {user.status !== 'suspended' && (
-                                <DropdownMenuItem onClick={() => handleChangeUserStatus(user.id, 'suspended')}>
+                                <DropdownMenuItem onClick={() => handleChangeUserStatus(user.id, 'suspended')} disabled={loading}>
                                   <UserX className="mr-2 h-4 w-4 text-destructive" />Suspend User
                                 </DropdownMenuItem>
                               )}
@@ -347,11 +340,11 @@ const AdminUsers = () => {
           </CardContent>
           <CardFooter className="flex items-center justify-between border-t p-4">
             <div className="text-sm text-muted-foreground">
-              Showing {filteredUsers.length} of {users.length} users
+              {loading ? 'Loading users...' : `Showing ${filteredUsers.length} of ${users.length} users`}
             </div>
             <div className="flex items-center space-x-2">
-              <Button variant="outline" size="sm" disabled>Previous</Button>
-              <Button variant="outline" size="sm" disabled>Next</Button>
+              <Button variant="outline" size="sm" disabled={page <= 1 || loading} onClick={() => setPage(p => Math.max(1, p - 1))}>Previous</Button>
+              <Button variant="outline" size="sm" disabled={page >= totalPages || loading} onClick={() => setPage(p => p + 1)}>Next</Button>
             </div>
           </CardFooter>
         </Card>

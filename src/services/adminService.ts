@@ -54,13 +54,34 @@ api.interceptors.response.use(
   }
 );
 
+// Fetch dashboard stats and normalize backend response shape to the Stats interface
 const getDashboardStats = async (signal?: AbortSignal) => {
   try {
     const response = await api.get('/dashboard/stats', { signal });
-    return response.data;
+
+    // Expected backend shape: { success: true, data: { users: {...}, projects: <number>, sessions: <number> } }
+    const raw = response.data;
+    const data = raw?.data || {};
+    const users = data.users || {};
+
+    const normalized: DashboardStats = {
+      totalUsers: users.totalUsers ?? 0,
+      mentors: users.mentors ?? 0,
+      mentees: users.mentees ?? 0,
+      activeProjects: users.activeProjects ?? data.projects ?? users.totalProjects ?? 0,
+      sessions: data.sessions ?? 0,
+      // Change deltas aren't provided by backend yet – default to 0.
+      userChange: 0,
+      mentorChange: 0,
+      menteeChange: 0,
+      projectChange: 0,
+      sessionChange: 0
+    };
+
+    return normalized;
   } catch (error) {
     if (axios.isCancel(error)) {
-      console.log('Request canceled:', error.message);
+      console.log('Request canceled:', (error as any).message);
     } else {
       console.error('Failed to fetch dashboard stats:', error);
     }
