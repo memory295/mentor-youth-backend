@@ -1,5 +1,6 @@
 // src/contexts/AuthContext.tsx
 import { createContext, useContext, ReactNode, useState, useEffect } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import api from '@/services/api';
 
@@ -27,6 +28,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   useEffect(() => {
   const initializeAuth = async () => {
@@ -92,6 +94,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const logout = () => {
     localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    localStorage.removeItem('authToken'); // cleanup legacy key if present
+    try { queryClient.clear(); } catch {}
     setUser(null);
     navigate('/login');
   };

@@ -12,7 +12,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Search } from 'lucide-react';
+import { Search, CheckCircle, Clock } from 'lucide-react';
+import { toast } from 'sonner';
 import api from '@/services/api';
 
 interface Mentor {
@@ -27,6 +28,7 @@ interface Mentor {
   linkedin_url?: string;
   github_url?: string;
   available_for_mentorship: boolean;
+  request_status?: 'none' | 'pending' | 'accepted' | 'declined';
 }
 
 const fields = [
@@ -44,6 +46,7 @@ const MenteeMentors = () => {
   const [error, setError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedField, setSelectedField] = useState('all');
+  const [requestingMentorship, setRequestingMentorship] = useState<number | null>(null);
 
   useEffect(() => {
     const fetchMentors = async () => {
@@ -73,6 +76,31 @@ const MenteeMentors = () => {
 
     fetchMentors();
   }, []);
+
+  const handleRequestMentorship = async (mentorId: number) => {
+    try {
+      setRequestingMentorship(mentorId);
+      
+      await api.post(`/mentors/${mentorId}/request`);
+      
+      // Update the mentor's request status in the local state
+      setMentors(prevMentors =>
+        prevMentors.map(mentor =>
+          mentor.id === mentorId
+            ? { ...mentor, request_status: 'pending' }
+            : mentor
+        )
+      );
+
+      toast.success('Connection request sent successfully!');
+    } catch (error: any) {
+      console.error('Error requesting mentorship:', error);
+      const errorMessage = error.response?.data?.error || 'Failed to send connection request';
+      toast.error(errorMessage);
+    } finally {
+      setRequestingMentorship(null);
+    }
+  };
 
   const filteredMentors = mentors.filter(mentor => {
     const matchesSearch = mentor.full_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -144,8 +172,8 @@ const MenteeMentors = () => {
                     )}
                   </CardTitle>
                   <CardDescription>
-                    <div className="font-medium">{mentor.job_title}</div>
-                    <div className="text-muted-foreground">{mentor.company}</div>
+                    <span className="font-medium block">{mentor.job_title}</span>
+                    <span className="text-muted-foreground block">{mentor.company}</span>
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -159,11 +187,34 @@ const MenteeMentors = () => {
                     </div>
                     <p className="text-sm text-muted-foreground line-clamp-3">{mentor.bio}</p>
                     <div className="flex gap-2">
-                      {mentor.available_for_mentorship ? (
-                        <Button className="w-full">Request Mentorship</Button>
-                      ) : (
+                      {!mentor.available_for_mentorship ? (
                         <Button className="w-full" variant="outline" disabled>
                           Not Available
+                        </Button>
+                      ) : mentor.request_status === 'pending' ? (
+                        <Button className="w-full" variant="outline" disabled>
+                          <Clock className="w-4 h-4 mr-2" />
+                          Request Sent
+                        </Button>
+                      ) : mentor.request_status === 'accepted' ? (
+                        <Button className="w-full" variant="outline" disabled>
+                          <CheckCircle className="w-4 h-4 mr-2" />
+                          Connected
+                        </Button>
+                      ) : (
+                        <Button 
+                          className="w-full"
+                          onClick={() => handleRequestMentorship(mentor.id)}
+                          disabled={requestingMentorship === mentor.id}
+                        >
+                          {requestingMentorship === mentor.id ? (
+                            <>
+                              <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                              Sending...
+                            </>
+                          ) : (
+                            'Send Connection Request'
+                          )}
                         </Button>
                       )}
                       <Button variant="outline" className="px-3">

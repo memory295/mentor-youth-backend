@@ -27,6 +27,7 @@ import MenteeOnboarding from "./pages/onboarding/MenteeOnboarding";
 import MentorDashboard from "./pages/mentor/MentorDashboard";
 import MentorProfile from "./pages/mentor/MentorProfile";
 import MentorMentees from "./pages/mentor/MentorMentees";
+import NewProject from "./pages/mentor/NewProject";
 
 // Mentee Pages
 import MenteeDashboard from "./pages/mentee/MenteeDashboard";
@@ -43,12 +44,20 @@ import AdminEvents from "./pages/admin/AdminEvents";
 import AdminSessions from "./pages/admin/AdminSessions";
 import AdminReports from "./pages/admin/AdminReports";
 import AdminSettings from "./pages/admin/AdminSettings";
+import Projects from "./pages/Projects";
+import ProjectDetails from "./pages/ProjectDetails";
+import MyProjects from "./pages/MyProjects";
+import RequireRole from "./components/RequireRole";
+import JobBoard from "./pages/jobs/JobBoard";
+import JobDetails from "./pages/jobs/JobDetails";
+import PostJob from "./pages/mentor/PostJob";
+import ManageJobs from "./pages/mentor/ManageJobs";
 
 const queryClient = new QueryClient();
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
-    <BrowserRouter future={{ v7_relativeSplatPath: true }}>
+    <BrowserRouter future={{ v7_relativeSplatPath: true, v7_startTransition: true }}>
     <TooltipProvider>
       <AuthProvider> 
       <Toaster />
@@ -75,6 +84,9 @@ const App = () => (
           <Route path="/mentor/dashboard" element={<MentorDashboard />} />
           <Route path="/mentor/mentees" element={<MentorMentees />} />
           <Route path="/mentor/profile" element={<MentorProfile />} />
+          <Route path="/mentor/projects/new" element={<NewProject />} />
+          <Route path="/mentor/jobs/new" element={<PostJob />} />
+          <Route path="/mentor/jobs" element={<ManageJobs />} />
           
           {/* Mentee Routes */}
           <Route path="/mentee/dashboard" element={<MenteeDashboard />} />
@@ -86,13 +98,68 @@ const App = () => (
 
           
             {/* Admin Routes */}
-          <Route path="/admin/dashboard" element={<AdminDashboard />} />
-          <Route path="/admin/users" element={<AdminUsers />} />
-          <Route path="/admin/projects" element={<AdminProjects />} />
-          <Route path="/admin/events" element={<AdminEvents />} />
-          <Route path="/admin/sessions" element={<AdminSessions />} />
-          <Route path="/admin/reports" element={<AdminReports />} />
-          <Route path="/admin/settings" element={<AdminSettings />} />
+          <Route
+            path="/admin/dashboard"
+            element={
+              <RequireRole role="admin">
+                <AdminDashboard />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/admin/users"
+            element={
+              <RequireRole role="admin">
+                <AdminUsers />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/admin/projects"
+            element={
+              <RequireRole role="admin">
+                <AdminProjects />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/admin/events"
+            element={
+              <RequireRole role="admin">
+                <AdminEvents />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/admin/sessions"
+            element={
+              <RequireRole role="admin">
+                <AdminSessions />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/admin/reports"
+            element={
+              <RequireRole role="admin">
+                <AdminReports />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/admin/settings"
+            element={
+              <RequireRole role="admin">
+                <AdminSettings />
+              </RequireRole>
+            }
+          />
+          
+          <Route path="/projects" element={<Projects />} />
+          <Route path="/projects/:id" element={<ProjectDetails />} />
+          <Route path="/my-projects" element={<MyProjects />} />
+          <Route path="/jobs" element={<JobBoard />} />
+          <Route path="/jobs/:id" element={<JobDetails />} />
           
           {/* Catch-all route (404) */}
           <Route path="*" element={<NotFound />} />

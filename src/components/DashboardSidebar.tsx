@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { User, Home, Book, Calendar, MessageSquare, Settings, ArrowLeft, ArrowRight, Users, List } from 'lucide-react';
+import { User, Home, Book, Calendar, MessageSquare, Settings, ArrowLeft, ArrowRight, Users, List, Briefcase, PlusSquare } from 'lucide-react';
 
 interface SidebarProps {
   role: 'admin' | 'mentor' | 'mentee';
@@ -13,7 +13,8 @@ const roleBasedLinks = {
   admin: [
     { name: 'Dashboard', icon: <Home className="w-5 h-5" />, href: '/admin/dashboard' },
     { name: 'Users', icon: <Users className="w-5 h-5" />, href: '/admin/users' },
-    { name: 'Projects', icon: <Book className="w-5 h-5" />, href: '/admin/projects' },
+    { name: 'Manage Projects', icon: <Book className="w-5 h-5" />, href: '/admin/projects' },
+    { name: 'All Projects', icon: <List className="w-5 h-5" />, href: '/projects' },
     { name: 'Events', icon: <Calendar className="w-5 h-5" />, href: '/admin/events' },
     { name: 'Reports', icon: <List className="w-5 h-5" />, href: '/admin/reports' },
     { name: 'Settings', icon: <Settings className="w-5 h-5" />, href: '/admin/settings' },
@@ -21,7 +22,10 @@ const roleBasedLinks = {
   mentor: [
     { name: 'Dashboard', icon: <Home className="w-5 h-5" />, href: '/mentor/dashboard' },
     { name: 'Mentees', icon: <Users className="w-5 h-5" />, href: '/mentor/mentees' },
-    { name: 'Projects', icon: <Book className="w-5 h-5" />, href: '/mentor/projects' },
+    { name: 'Browse Projects', icon: <Book className="w-5 h-5" />, href: '/projects' },
+    { name: 'My Projects', icon: <List className="w-5 h-5" />, href: '/my-projects' },
+    { name: 'Post Job', icon: <PlusSquare className="w-5 h-5" />, href: '/mentor/jobs/new' },
+    { name: 'Manage Jobs', icon: <Briefcase className="w-5 h-5" />, href: '/mentor/jobs' },
     { name: 'Sessions', icon: <Calendar className="w-5 h-5" />, href: '/mentor/sessions' },
     { name: 'Messages', icon: <MessageSquare className="w-5 h-5" />, href: '/mentor/messages' },
     { name: 'Profile', icon: <User className="w-5 h-5" />, href: '/mentor/profile' },
@@ -29,7 +33,9 @@ const roleBasedLinks = {
   mentee: [
     { name: 'Dashboard', icon: <Home className="w-5 h-5" />, href: '/mentee/dashboard' },
     { name: 'Mentors', icon: <Users className="w-5 h-5" />, href: '/mentee/mentors' },
-    { name: 'Projects', icon: <Book className="w-5 h-5" />, href: '/mentee/projects' },
+    { name: 'Browse Projects', icon: <Book className="w-5 h-5" />, href: '/projects' },
+    { name: 'My Projects', icon: <List className="w-5 h-5" />, href: '/my-projects' },
+    { name: 'Job Board', icon: <Briefcase className="w-5 h-5" />, href: '/jobs' },
     { name: 'Sessions', icon: <Calendar className="w-5 h-5" />, href: '/mentee/sessions' },
     { name: 'Messages', icon: <MessageSquare className="w-5 h-5" />, href: '/mentee/messages' },
     { name: 'Profile', icon: <User className="w-5 h-5" />, href: '/mentee/profile' },

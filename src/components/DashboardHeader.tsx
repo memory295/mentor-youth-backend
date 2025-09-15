@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useAuth } from '@/contexts/AuthContext';
 import { Bell, Search, Menu } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -16,6 +17,7 @@ interface DashboardHeaderProps {
 }
 
 const DashboardHeader = ({ role }: DashboardHeaderProps) => {
+  const { logout } = useAuth();
   return (
     <header className="bg-background sticky top-0 z-30 flex h-16 items-center border-b px-4 md:px-6 shadow-sm">
       <div className="md:hidden">
@@ -55,9 +57,7 @@ const DashboardHeader = ({ role }: DashboardHeaderProps) => {
             <DropdownMenuItem>Profile</DropdownMenuItem>
             <DropdownMenuItem>Settings</DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem asChild>
-              <Link to="/login">Logout</Link>
-            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => logout()}>Logout</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>

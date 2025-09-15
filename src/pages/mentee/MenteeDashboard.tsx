@@ -5,6 +5,11 @@ import MenteeUpcomingSessions from '@/components/mentee/MenteeUpcomingSessions';
 import { useAuth } from '@/contexts/AuthContext';
 import { useEffect, useState } from 'react';
 import api from '@/services/api';
+import { useQuery } from '@tanstack/react-query';
+import { ProjectsService } from '@/services/projectsService';
+import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Link } from 'react-router-dom';
 
 interface MenteeDashboardData {
   totalMentors: number;
@@ -34,6 +39,13 @@ const MenteeDashboard = () => {
   const [dashboardData, setDashboardData] = useState<MenteeDashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  // Fetch a few approved projects for quick access
+  const { data: approvedProjects } = useQuery({
+    queryKey: ['projects', 'approved', 'dashboard'],
+    queryFn: () => ProjectsService.listApproved({}),
+    staleTime: 60_000
+  });
 
   useEffect(() => {
     const fetchDashboardData = async () => {
@@ -99,6 +111,34 @@ const MenteeDashboard = () => {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <MenteeActiveProjects mentorships={dashboardData.activeMentorships} />
           <MenteeUpcomingSessions sessions={dashboardData.upcomingSessionsList} />
+        </div>
+
+        {/* Available Projects preview */}
+        <div className="mt-6">
+          <div className="flex items-center justify-between mb-2">
+            <h2 className="text-xl font-semibold">Available Projects</h2>
+            <Link to="/projects"><Button variant="outline" size="sm">Browse all</Button></Link>
+          </div>
+          {!approvedProjects || approvedProjects.length === 0 ? (
+            <div className="text-muted-foreground text-sm">No approved projects available right now. Check back soon.</div>
+          ) : (
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {approvedProjects.slice(0, 3).map((p) => {
+                const pid = (p as any).id ?? (p as any).project_id;
+                return (
+                  <Card key={pid}>
+                    <CardHeader>
+                      <CardTitle className="text-base line-clamp-2">{p.title}</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <p className="text-sm text-muted-foreground line-clamp-3 mb-3">{p.description}</p>
+                      <Link to={`/projects/${pid}`}><Button size="sm">View details</Button></Link>
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
     </DashboardLayout>
